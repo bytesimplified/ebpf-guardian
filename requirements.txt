@@ -1,0 +1,2 @@
+# No PyPI dependencies for simulation or tests.
+# Live mode: install OS-packaged BCC Python bindings (e.g. python3-bpfcc).
