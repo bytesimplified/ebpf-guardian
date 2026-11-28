@@ -63,8 +63,58 @@ The analyzer produces a finding for a configured destination port. This is a det
 
 ## Status and limitations
 
-Experimental MVP. Python simulation and unit tests require no kernel access. Live BCC and cgroup enforcement require Linux integration testing before relying on them. No LLM integration, persistence, automatic enforcement, network payload capture, general syscall blocking, or production hardening is implemented. Do not use as a production security boundary.
+Experimental MVP. Python simulation and unit tests require no kernel access. Live BCC and cgroup enforcement require Linux integration testing before relying on them. No autonomous enforcement, persistence, network payload capture, general syscall blocking, or production hardening is implemented. Do not use as a production security boundary.
 
-Next: structured LLM proposals (no direct code loading), richer policy context, bounded event processing and metrics, IPv6 enforcement, integration tests in an isolated VM, and approval/rollback workflows.
+Next: approved adaptive probe attachment, richer policy context, bounded event processing and metrics, IPv6 enforcement, integration tests in an isolated VM, and approval/rollback workflows.
 
 References: [BCC Python developer tutorial](https://github.com/iovisor/bcc/blob/master/docs/tutorial_bcc_python_developer.md), [cgroup socket address hooks](https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SOCK_ADDR/).
+
+## LLM-assisted advisor (experimental)
+
+The advisor is a separate unprivileged process. It consumes Guardian JSONL,
+aggregates only counts and configured policy metadata, and emits validated
+plans. It cannot attach probes, enforce policy, or execute generated code.
+No model is called unless `--model` is explicitly selected.
+
+### Offline demonstration (no API key)
+
+```sh
+python3 -m guardian --simulate --probe connect | python3 -m guardian.advisor --mock --active-probe connect
+```
+
+This produces an aggregate summary and a mock advisory plan requesting the
+missing exec probe and proposing an IPv4 policy control if evidence exists.
+Templates are rendered locally and identified by SHA-256. Proposals are never
+applied automatically. Mock mode is deterministic, not an actual LLM.
+
+### OpenAI-backed analysis (optional)
+
+Set OPENAI_API_KEY in your unprivileged shell and select a model available to
+your API account that supports Chat Completions JSON mode and
+max_completion_tokens. API access and charges are separate from ChatGPT.
+For example, set OPENAI_MODEL to a compatible model ID, then:
+
+```sh
+python3 -m guardian --simulate --probe connect | python3 -m guardian.advisor --model "$OPENAI_MODEL" --active-probe connect
+```
+
+With explicit model opt-in, aggregate event counts, IPv4/IPv6 policy match
+counts, the configured destination port, and active probe names are sent to
+OpenAI. Raw process names, IDs, addresses and payloads are not forwarded.
+Output rationale is untrusted advisory text; never treat it as a command.
+No automatic retries; malformed responses and provider errors result in
+an audit error record, without disclosing API credentials or response bodies.
+
+Live observation is possible by piping the observer's stdout to the
+unprivileged advisor. Do not run the advisor with sudo or pass API keys
+to the privileged observer. Specify the same --active-probe set and
+--deny-port as the observer. The advisor processes fixed event-count windows
+(default 32 events, at most 5 windows) and flushes a partial window on EOF.
+Sparse live streams may take time to fill a window; there is no wall-clock
+flush yet. A slow provider can backpressure a live pipe and cause lost
+events; for this prototype, prefer replaying a protected JSONL capture.
+No live API or kernel integration testing is claimed.
+
+To accept a probe suggestion, review it and restart the observer with the
+additional explicit --probe option. To apply a control, use the existing
+dedicated demo cgroup procedure. The deterministic Guardian remains unchanged.
