@@ -65,7 +65,7 @@ The analyzer produces a finding for a configured destination port. This is a det
 
 Experimental MVP. Python simulation and unit tests require no kernel access. Live BCC and cgroup enforcement require Linux integration testing before relying on them. No autonomous enforcement, persistence, network payload capture, general syscall blocking, or production hardening is implemented. Do not use as a production security boundary.
 
-Next: approved adaptive probe attachment, richer policy context, bounded event processing and metrics, IPv6 enforcement, integration tests in an isolated VM, and approval/rollback workflows.
+Next: live Linux integration tests, richer policy context, IPv6 enforcement, authenticated audit sources, nonblocking telemetry delivery and production hardening.
 
 References: [BCC Python developer tutorial](https://github.com/iovisor/bcc/blob/master/docs/tutorial_bcc_python_developer.md), [cgroup socket address hooks](https://docs.ebpf.io/linux/program-type/BPF_PROG_TYPE_CGROUP_SOCK_ADDR/).
 
@@ -118,3 +118,27 @@ No live API or kernel integration testing is claimed.
 To accept a probe suggestion, review it and restart the observer with the
 additional explicit --probe option. To apply a control, use the existing
 dedicated demo cgroup procedure. The deterministic Guardian remains unchanged.
+
+## Roadmap prototype modules
+
+- [Dynamic instrumentation](docs/dynamic-instrumentation.md) — independent
+  runtime probe handles and operator commands.
+- [Approval and mitigation](docs/approval-mitigation.md) — explicit digest
+  approval and timed demo-cgroup mitigation.
+- [Continuous adaptation](docs/continuous-adaptation.md) — long-running
+  unprivileged advisory loop, deduplication and provider budgets.
+- [Observability dashboard](docs/observability-dashboard.md) — local HTML
+  snapshot and audit counters.
+
+Integrated offline demo:
+
+```sh
+printf 'status\nattach exec\nstatus\nquit\n' |
+  python3 -m guardian.dynamic --simulate |
+  python3 -m guardian.adaptive --mock --active-probe connect --window-size 1 |
+  python3 -m guardian.dashboard --html dashboard.html
+python3 -m unittest discover -s tests -v
+```
+
+Open dashboard.html locally. All components are experimental; the closed
+loop is human-supervised and does not autonomously enforce model advice.
